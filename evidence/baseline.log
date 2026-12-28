@@ -1,0 +1,10 @@
+baseline exit=1 pass=52 fail=9
+BASELINE_OK pass=52 fail=9 exit=1 (52 baseline tests green, 9 fault tests red)
+
+ Container schedd-task-db-1 Running 
+ Volume schedd-task_state Creating 
+ Volume schedd-task_state Created 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-test-run-8ffb5872efe1 Creating 
+ Container schedd-task-test-run-8ffb5872efe1 Created 

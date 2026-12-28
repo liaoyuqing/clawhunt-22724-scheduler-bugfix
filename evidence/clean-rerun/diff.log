@@ -1,0 +1,3 @@
+tests.txt: identical=True
+repro.txt: identical=True
+grade.json: identical=True

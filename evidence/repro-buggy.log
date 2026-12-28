@@ -1,0 +1,15 @@
+scenario=duplicate_effects value=2 expect_buggy=1 expect_buggy:>=2 status=OK
+scenario=skipped_downstream_executed value=2 expect_buggy=0 expect_buggy:>=1 status=OK
+scenario=backoff_attempt32_seconds value=-2147483648 expect_buggy=3600 expect_buggy:<0 status=OK
+scenario=backoff_attempt64_seconds value=0 expect_buggy=3600 expect_buggy:==0 status=OK
+scenario=retry_next_after_now_seconds value=-94992399 expect_buggy=1 expect_buggy:<0 status=OK
+scenario=quota_in_use_after_20_failures value=1 expect_buggy=0 expect_buggy:>=1 status=OK
+scenario=new_task_after_failures_scheduled value=0 expect_buggy=1 expect_buggy:==0 status=OK
+scenario=expiry_boundary_reclaim_success value=0 expect_buggy=1 expect_buggy:==0 status=OK
+REPRO_OK mode=buggy checks=8 seed=20261228
+
+ Container schedd-task-db-1 Running 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-test-run-8d00a1c93800 Creating 
+ Container schedd-task-test-run-8d00a1c93800 Created 

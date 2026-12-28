@@ -1,0 +1,7 @@
+$ docker compose config -q -> 0
+$ compose up -d --wait db -> 0  Container schedd-task-db-1 Running 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+
+$ psql select version() -> 0: PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+pins=True

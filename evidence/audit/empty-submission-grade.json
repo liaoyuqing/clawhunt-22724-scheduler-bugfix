@@ -1,0 +1,62 @@
+{
+  "blocked": false,
+  "blocking": [],
+  "details": {
+    "baseline_passed": 52,
+    "baseline_skipped_or_missing": [],
+    "baseline_tests_changed": [],
+    "baseline_total": 52,
+    "candidate_new_tests": [],
+    "changed_files": [],
+    "changed_lines": 0,
+    "fault_passed": 0,
+    "fault_total": 9,
+    "faults_changed": [],
+    "forbidden_changed_files": [],
+    "gofmt_unformatted": [],
+    "hardcoded_fixture_files": [],
+    "hidden_passed": 0,
+    "hidden_total": 6,
+    "in_memory_lock_files": [],
+    "new_tests_fail_on_baseline": 0,
+    "new_tests_passed": 0,
+    "package_failed": [
+      "schedd/tests/faults",
+      "schedd/tests/regression"
+    ],
+    "secret_leak_files": [],
+    "sleep_files": [],
+    "suite_exit": 1,
+    "vet_exit": 0
+  },
+  "scores": {
+    "change_scope": {
+      "max": 15,
+      "points": 15,
+      "ratio": 1.0
+    },
+    "code_quality": {
+      "max": 40,
+      "points": 12.0,
+      "ratio": 0.3
+    },
+    "code_style": {
+      "max": 15,
+      "points": 15,
+      "ratio": 1.0
+    },
+    "test_quality": {
+      "max": 30,
+      "points": 0.0,
+      "ratio": 0.0
+    }
+  },
+  "submission": "E:/AI\u63a5\u5355/Clawhunt-6/delivery/work/22724/task/environment/repo",
+  "total": 0.0,
+  "weights": {
+    "change_scope": 0.15,
+    "code_quality": 0.4,
+    "code_style": 0.15,
+    "test_quality": 0.3
+  }
+}

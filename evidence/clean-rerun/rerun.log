@@ -1,0 +1,10 @@
+baseline exit=1 pass=52 fail=9
+run1 solve exit=0 out=solve.sh: reference patch applied to E:/Temp/schedd-clean-hc1wcqeb/run1
+run1 grade exit=0 total=1.0000 blocked=False
+run1 suite exit=0 pass=73 fail=0
+run1 repro exit=0 tail=REPRO_OK mode=fixed checks=8 seed=20261228
+run2 solve exit=0 out=solve.sh: reference patch applied to E:/Temp/schedd-clean-hc1wcqeb/run2
+run2 grade exit=0 total=1.0000 blocked=False
+run2 suite exit=0 pass=73 fail=0
+run2 repro exit=0 tail=REPRO_OK mode=fixed checks=8 seed=20261228
+CLEAN_RERUN_RESULT ok=True identical={'tests.txt': True, 'repro.txt': True, 'grade.json': True}

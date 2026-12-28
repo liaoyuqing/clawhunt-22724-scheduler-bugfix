@@ -1,0 +1,63 @@
+CHECK M0_environment: ok=True detail=compose_config=True digests_pinned=True db_up=True pg16=True
+$ docker compose config -q -> 0
+$ compose up -d --wait db -> 0  Container schedd-task-db-1 Running 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+
+$ psql select version() -> 0: PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+pins=True
+
+CHECK M1_baseline: ok=True detail=exit=0 BASELINE_OK=True
+baseline exit=1 pass=52 fail=9
+BASELINE_OK pass=52 fail=9 exit=1 (52 baseline tests green, 9 fault tests red)
+
+ Container schedd-task-db-1 Running 
+ Volume schedd-task_state Creating 
+ Volume schedd-task_state Created 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-test-run-8ffb5872efe1 Creating 
+ Container schedd-task-test-run-8ffb5872efe1 Created
+
+CHECK M2_reference: ok=True detail=solve=0 all=0 repro_fixed=0 repro_buggy=0
+ to /work
+ Network schedd-task_schedd_host Creating 
+ Network schedd-task_schedd_net Creating 
+ Volume schedd-task_state Creating 
+ Volume schedd-task_state Created 
+ Network schedd-task_schedd_net Created 
+ Network schedd-task_schedd_host Created 
+ Container schedd-task-db-1 Creating 
+ Container schedd-task-db-1 Created 
+ Container schedd-task-db-1 Starting 
+ Container schedd-task-db-1 Started 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-solve-run-3abb21939e63 Creating 
+ Container schedd-task-solve-run-3abb21939e63 Created 
+
+$ docker compose run --rm test all -> 0
+all exit=0 pass=73 fail=0
+ALL_OK pass=73 fail=0 exit=0
+ Container schedd-task-db-1 Running 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-test-run-eded76407053 Creating 
+ Container schedd-task-test-run-eded76407053 Created
+
+CHECK M3_mutants: ok=True detail=killed=10/10 unkilled=[]
+M01 lease_expiry_boundary_strict_lt failed=2
+M02 effect_insert_unfenced failed=3
+M03 complete_ignores_lease_token failed=3
+M04 skipped_dependency_not_propagated failed=4
+M05 should_skip_disabled failed=4
+M06 backoff_int32_overflow failed=3
+M07 retry_uses_wall_clock failed=3
+M08 failure_does_not_release_quota failed=3
+M09 expired_lease_reclaim_skips_release failed=6
+M10 claim_does_not_increment_attempts failed=14
+
+CHECK M4_calibration: ok=True detail=runs_identical=True baseline=0.0000 blocked_delete_faults=0.0000 blocked_hardcode=0.0000 blocked_sleep_mask=0.0000 partial_retry_only=0.0600 reference=1.0000
+CHECK M5_trials_audit: ok=True detail=attempts=2 a1=model:deepseek-v4.1-flash-eco-1214,total:1.0 a2=model:deepseek-v4.1-flash-eco-1214,total:1.0 | all_ok=True checks=7
+CHECK M6_sources_clean: ok=True detail=sources=True clean_rerun_ok=True secret_hits=0 []
+MILESTONES_RESULT all_ok=True passed=7/7

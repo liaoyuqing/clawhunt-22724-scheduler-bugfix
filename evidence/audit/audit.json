@@ -1,0 +1,33 @@
+{
+  "all_ok": true,
+  "checks": {
+    "empty_submission_scores_zero": {
+      "detail": "exit=0 total=0.0 faults=0/9 hidden=0/6 baseline=52/52",
+      "ok": true
+    },
+    "git_grep_secret_tokens": {
+      "detail": "git grep secret-token prefixes exit=1; git grep bearer-header pattern exit=1 (1 = no matches; patterns assembled at runtime)",
+      "ok": true
+    },
+    "grader_isolated_and_restores_faults": {
+      "detail": "grade.py copies submission to a temp dir, overlays pristine tests/faults and hidden regression tests",
+      "ok": true
+    },
+    "hidden_tests_absent_from_workspace": {
+      "detail": "tests/regression present=False",
+      "ok": true
+    },
+    "secret_scan_task_tree": {
+      "detail": "hits=0",
+      "ok": true
+    },
+    "solution_absent_from_workspace": {
+      "detail": "solution dir or solve.sh present=False",
+      "ok": true
+    },
+    "workspace_answer_leak_scan": {
+      "detail": "hits=0",
+      "ok": true
+    }
+  }
+}

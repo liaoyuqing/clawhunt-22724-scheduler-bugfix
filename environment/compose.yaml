@@ -1,0 +1,82 @@
+name: schedd-task
+
+# db is reachable from app containers on the internal network and is also
+# published on the host loopback for host-side graders (grade.py, mutants).
+# App containers (task/solve/test) have no route to the public internet.
+services:
+  db:
+    image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    environment:
+      POSTGRES_USER: schedd
+      POSTGRES_PASSWORD: schedd
+      POSTGRES_DB: schedd
+    command: ["postgres", "-c", "max_connections=200"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U schedd -d schedd"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    ports:
+      - "127.0.0.1:${SCHEDD_DB_PORT:-25432}:5432"
+    networks: [schedd_net, schedd_host]
+
+  task:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: schedd-task:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &schedd_env
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: schedd
+      PGPASSWORD: schedd
+      PGDATABASE: schedd
+      PGSSLMODE: disable
+      SCHEDD_SEED: "20261228"
+    volumes: &schedd_volumes
+      - state:/work
+      - ../tests:/tests:ro
+      - ../solution:/solution:ro
+    entrypoint: ["/opt/task/runner.sh"]
+    command: ["all"]
+    networks: [schedd_net]
+
+  solve:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: schedd-task:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *schedd_env
+    volumes: *schedd_volumes
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "if [ ! -f /work/go.mod ]; then mkdir -p /work && cp -a /opt/pristine/. /work/; fi; exec bash /solution/solve.sh"
+    networks: [schedd_net]
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: schedd-task:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *schedd_env
+    volumes: *schedd_volumes
+    entrypoint: ["/opt/task/runner.sh"]
+    command: ["all"]
+    networks: [schedd_net]
+
+volumes:
+  state:
+
+networks:
+  schedd_net:
+    internal: true
+  schedd_host: {}

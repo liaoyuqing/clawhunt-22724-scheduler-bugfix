@@ -1,0 +1,33 @@
+{
+  "all_ok": true,
+  "checks": {
+    "M0_environment": {
+      "detail": "compose_config=True digests_pinned=True db_up=True pg16=True",
+      "ok": true
+    },
+    "M1_baseline": {
+      "detail": "exit=0 BASELINE_OK=True",
+      "ok": true
+    },
+    "M2_reference": {
+      "detail": "solve=0 all=0 repro_fixed=0 repro_buggy=0",
+      "ok": true
+    },
+    "M3_mutants": {
+      "detail": "killed=10/10 unkilled=[]",
+      "ok": true
+    },
+    "M4_calibration": {
+      "detail": "runs_identical=True baseline=0.0000 blocked_delete_faults=0.0000 blocked_hardcode=0.0000 blocked_sleep_mask=0.0000 partial_retry_only=0.0600 reference=1.0000",
+      "ok": true
+    },
+    "M5_trials_audit": {
+      "detail": "attempts=2 a1=model:deepseek-v4.1-flash-eco-1214,total:1.0 a2=model:deepseek-v4.1-flash-eco-1214,total:1.0 | all_ok=True checks=7",
+      "ok": true
+    },
+    "M6_sources_clean": {
+      "detail": "sources=True clean_rerun_ok=True secret_hits=0 []",
+      "ok": true
+    }
+  }
+}

@@ -1,0 +1,263 @@
+// Package lease manages task leases, lease tokens, side-effect records and
+// terminal task transitions in PostgreSQL.
+package lease
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"schedd"
+	"schedd/dag"
+	"schedd/quota"
+	"schedd/retry"
+)
+
+// ErrStaleLease is returned when a caller no longer holds the task lease.
+var ErrStaleLease = errors.New("lease: stale or expired lease token")
+
+// Claim describes one successful task claim.
+type Claim struct {
+	TaskID    string
+	TenantID  string
+	Worker    string
+	Token     int64
+	Attempts  int
+	ExpiresAt time.Time
+}
+
+// Manager owns lease operations for one pool, clock and lease TTL.
+type Manager struct {
+	pool  *pgxpool.Pool
+	clock schedd.Clock
+	ttl   time.Duration
+}
+
+// NewManager builds a Manager. A nil clock defaults to RealClock; a
+// non-positive ttl defaults to 30 seconds.
+func NewManager(pool *pgxpool.Pool, clock schedd.Clock, ttl time.Duration) *Manager {
+	if clock == nil {
+		clock = schedd.RealClock{}
+	}
+	if ttl <= 0 {
+		ttl = 30 * time.Second
+	}
+	return &Manager{pool: pool, clock: clock, ttl: ttl}
+}
+
+// TTL returns the configured lease duration.
+func (m *Manager) TTL() time.Duration { return m.ttl }
+
+// Clock returns the manager's clock.
+func (m *Manager) Clock() schedd.Clock { return m.clock }
+
+// ClaimNext claims up to limit due tasks for worker: ready or retrying tasks
+// whose next_attempt_at is due, plus running tasks whose lease has expired.
+func (m *Manager) ClaimNext(ctx context.Context, worker string, limit int) ([]Claim, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	now := m.clock.Now()
+	rel := now.Add(m.ttl)
+	tx, err := m.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	rows, err := tx.Query(ctx, `
+		SELECT id, tenant_id
+		FROM tasks
+		WHERE (status IN ('ready', 'retrying') AND (next_attempt_at IS NULL OR next_attempt_at <= $1))
+		   OR (status = 'running' AND lease_expires_at < $1)
+		ORDER BY id
+		LIMIT $2`, now, limit)
+	if err != nil {
+		return nil, err
+	}
+	type candidate struct {
+		id     string
+		tenant string
+	}
+	var candidates []candidate
+	for rows.Next() {
+		var c candidate
+		if err := rows.Scan(&c.id, &c.tenant); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		candidates = append(candidates, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	var claims []Claim
+	for _, c := range candidates {
+		ok, err := quota.AcquireTx(ctx, tx, c.tenant)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		var token int64
+		var attempts int
+		err = tx.QueryRow(ctx, `
+			UPDATE tasks
+			SET status = 'running', lease_owner = $1, lease_token = lease_token + 1,
+			    lease_expires_at = $2, attempts = attempts + 1, next_attempt_at = NULL
+			WHERE id = $3
+			RETURNING lease_token, attempts`, worker, rel, c.id).Scan(&token, &attempts)
+		if err != nil {
+			return nil, fmt.Errorf("claim task %s: %w", c.id, err)
+		}
+		claims = append(claims, Claim{TaskID: c.id, TenantID: c.tenant, Worker: worker, Token: token, Attempts: attempts, ExpiresAt: rel})
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return claims, nil
+}
+
+// Renew extends the lease for taskID by the configured TTL.
+func (m *Manager) Renew(ctx context.Context, taskID string, token int64) (time.Time, error) {
+	now := m.clock.Now()
+	expires := now.Add(m.ttl)
+	tag, err := m.pool.Exec(ctx,
+		`UPDATE tasks SET lease_expires_at = $1 WHERE id = $2 AND status = 'running'`,
+		expires, taskID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if tag.RowsAffected() != 1 {
+		return time.Time{}, ErrStaleLease
+	}
+	return expires, nil
+}
+
+// RecordEffect records one observable side effect for the task attempt
+// identified by (taskID, token). It returns ErrStaleLease when the task is
+// not currently running.
+func (m *Manager) RecordEffect(ctx context.Context, taskID string, token int64, effectKey string) error {
+	tag, err := m.pool.Exec(ctx, `
+		INSERT INTO task_runs (task_id, attempt, lease_token, effect_key)
+		SELECT t.id, t.attempts, t.lease_token, $2
+		FROM tasks t
+		WHERE t.id = $1`, taskID, effectKey)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return ErrStaleLease
+	}
+	return nil
+}
+
+// Complete marks taskID succeeded, returns its concurrency slot and propagates
+// readiness to dependent tasks in one transaction.
+func (m *Manager) Complete(ctx context.Context, taskID string, token int64) error {
+	now := m.clock.Now()
+	tx, err := m.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var tenant, workflow string
+	err = tx.QueryRow(ctx, `
+		UPDATE tasks
+		SET status = 'succeeded', lease_owner = NULL, lease_expires_at = NULL,
+		    next_attempt_at = NULL, finished_at = $1
+		WHERE id = $2 AND status = 'running'
+		RETURNING tenant_id, workflow_id`, now, taskID).Scan(&tenant, &workflow)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrStaleLease
+	}
+	if err != nil {
+		return err
+	}
+	if err := quota.ReleaseTx(ctx, tx, tenant); err != nil {
+		return err
+	}
+	if _, err := dag.PropagateTx(ctx, tx, workflow); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// Skip marks taskID skipped, returns its concurrency slot and propagates
+// terminal dependency state to dependent tasks in one transaction.
+func (m *Manager) Skip(ctx context.Context, taskID string, token int64) error {
+	tx, err := m.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var tenant, workflow string
+	err = tx.QueryRow(ctx, `
+		UPDATE tasks
+		SET status = 'skipped', lease_owner = NULL, lease_expires_at = NULL, next_attempt_at = NULL
+		WHERE id = $1 AND status = 'running'
+		RETURNING tenant_id, workflow_id`, taskID).Scan(&tenant, &workflow)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrStaleLease
+	}
+	if err != nil {
+		return err
+	}
+	if err := quota.ReleaseTx(ctx, tx, tenant); err != nil {
+		return err
+	}
+	if _, err := dag.PropagateTx(ctx, tx, workflow); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// Fail records a failed attempt for taskID: it either schedules a retry using
+// the retry policy or marks the task terminally failed once max_attempts is
+// reached.
+func (m *Manager) Fail(ctx context.Context, taskID string, token int64, cause string) error {
+	tx, err := m.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var tenant, workflow string
+	var attempts, maxAttempts int
+	err = tx.QueryRow(ctx, `
+		SELECT tenant_id, workflow_id, attempts, max_attempts
+		FROM tasks
+		WHERE id = $1 AND status = 'running'`, taskID).Scan(&tenant, &workflow, &attempts, &maxAttempts)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrStaleLease
+	}
+	if err != nil {
+		return err
+	}
+
+	status := "retrying"
+	var nextAttempt *time.Time
+	if attempts >= maxAttempts {
+		status = "failed"
+	} else {
+		n := time.Now().Add(retry.Backoff(attempts))
+		nextAttempt = &n
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE tasks
+		SET status = $1, next_attempt_at = $2, lease_owner = NULL, lease_expires_at = NULL, last_error = $3
+		WHERE id = $4`, status, nextAttempt, cause, taskID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

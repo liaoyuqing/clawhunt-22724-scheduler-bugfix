@@ -1,0 +1,10 @@
+{
+  "seed": 20261228,
+  "tenant": "tenant-seed",
+  "workflow": "wf-seed",
+  "tasks": [
+    "task-a",
+    "task-b",
+    "task-c"
+  ]
+}

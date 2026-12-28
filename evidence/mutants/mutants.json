@@ -1,0 +1,212 @@
+{
+  "killed": 10,
+  "mutants": [
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot",
+        "TestFault03LeaseExpiryBoundaryReclaim"
+      ],
+      "file": "lease/lease.go",
+      "id": "M01",
+      "killed": true,
+      "name": "lease_expiry_boundary_strict_lt",
+      "package_failed": [
+        "schedd/tests/edge",
+        "schedd/tests/faults"
+      ],
+      "passed_tests": 71,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestFault01LeaseDoubleRunDuplicateEffects",
+        "TestHidden05StaleWorkerCannotRecordRenewOrComplete"
+      ],
+      "file": "lease/lease.go",
+      "id": "M02",
+      "killed": true,
+      "name": "effect_insert_unfenced",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/tests/faults",
+        "schedd/tests/edge"
+      ],
+      "passed_tests": 70,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestFault02StaleLeaseFinalizesTask",
+        "TestHidden05StaleWorkerCannotRecordRenewOrComplete"
+      ],
+      "file": "lease/lease.go",
+      "id": "M03",
+      "killed": true,
+      "name": "complete_ignores_lease_token",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/tests/edge",
+        "schedd/tests/faults"
+      ],
+      "passed_tests": 70,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestFault04SkippedUpstreamRunsDownstream",
+        "TestFault05FailedUpstreamStuckDownstream",
+        "TestHidden02FailedUpstreamSkipsChain"
+      ],
+      "file": "dag/dag.go",
+      "id": "M04",
+      "killed": true,
+      "name": "skipped_dependency_not_propagated",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/tests/faults",
+        "schedd/tests/edge"
+      ],
+      "passed_tests": 69,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestFault04SkippedUpstreamRunsDownstream",
+        "TestFault05FailedUpstreamStuckDownstream",
+        "TestHidden02FailedUpstreamSkipsChain"
+      ],
+      "file": "dag/dag.go",
+      "id": "M05",
+      "killed": true,
+      "name": "should_skip_disabled",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/tests/edge",
+        "schedd/tests/faults"
+      ],
+      "passed_tests": 69,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge03BackoffBoundarySaturates",
+        "TestFault06BackoffOverflowRetryStorm",
+        "TestHidden03BackoffCeilingAndPositivity"
+      ],
+      "file": "retry/retry.go",
+      "id": "M06",
+      "killed": true,
+      "name": "backoff_int32_overflow",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/tests/faults",
+        "schedd/tests/edge"
+      ],
+      "passed_tests": 70,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestFault07RetryUsesInjectedClock",
+        "TestHidden06RetryNextAttemptAfterNowAfterFailure"
+      ],
+      "file": "lease/lease.go",
+      "id": "M07",
+      "killed": true,
+      "name": "retry_uses_wall_clock",
+      "package_failed": [
+        "schedd/tests/edge",
+        "schedd/tests/regression",
+        "schedd/tests/faults"
+      ],
+      "passed_tests": 70,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestFault08FailureLeaksQuotaStarvesRetry",
+        "TestHidden06RetryNextAttemptAfterNowAfterFailure"
+      ],
+      "file": "lease/lease.go",
+      "id": "M08",
+      "killed": true,
+      "name": "failure_does_not_release_quota",
+      "package_failed": [
+        "schedd/tests/edge",
+        "schedd/tests/regression",
+        "schedd/tests/faults"
+      ],
+      "passed_tests": 70,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot",
+        "TestFault03LeaseExpiryBoundaryReclaim",
+        "TestFault09ExpiredLeaseLeaksQuota",
+        "TestHidden04ExpiredLeaseReclaimThenTenantReused",
+        "TestHidden05StaleWorkerCannotRecordRenewOrComplete"
+      ],
+      "file": "lease/lease.go",
+      "id": "M09",
+      "killed": true,
+      "name": "expired_lease_reclaim_skips_release",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/tests/faults",
+        "schedd/tests/edge"
+      ],
+      "passed_tests": 67,
+      "skipped_tests": 0
+    },
+    {
+      "exit": 1,
+      "failed_tests": [
+        "TestClaimIncrementsLeaseToken",
+        "TestClaimSetsAttemptsTo1",
+        "TestEdge01ConcurrentClaimSingleWinner",
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot",
+        "TestFailSmallAttemptSchedulesRetry",
+        "TestFault03LeaseExpiryBoundaryReclaim",
+        "TestFault05FailedUpstreamStuckDownstream",
+        "TestFault09ExpiredLeaseLeaksQuota",
+        "TestHidden02FailedUpstreamSkipsChain",
+        "TestHidden04ExpiredLeaseReclaimThenTenantReused",
+        "TestHidden06RetryNextAttemptAfterNowAfterFailure",
+        "TestRecordEffectStoresRow",
+        "TestRunOnceCallsHandlerWithClaim"
+      ],
+      "file": "lease/lease.go",
+      "id": "M10",
+      "killed": true,
+      "name": "claim_does_not_increment_attempts",
+      "package_failed": [
+        "schedd/tests/regression",
+        "schedd/lease",
+        "schedd/tests/faults",
+        "schedd/tests/edge",
+        "schedd/scheduler"
+      ],
+      "passed_tests": 59,
+      "skipped_tests": 0
+    }
+  ],
+  "total": 10
+}

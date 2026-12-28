@@ -1,0 +1,55 @@
+===== reference (pass 1) =====
+total=1.0000 blocked=False blocking=-
+  code_quality: 40.0/40 ratio=1.0000
+  test_quality: 30.0/30 ratio=1.0000
+  change_scope: 15/15 ratio=1.0000
+  code_style: 15/15 ratio=1.0000
+  tests: baseline=52/52 faults=9/9 hidden=6/6 new=6/6 new_on_baseline_fail=6
+  diff: files=4 lines=454 forbidden=0
+===== baseline (pass 1) =====
+total=0.0000 blocked=False blocking=-
+  code_quality: 12.0/40 ratio=0.3000
+  test_quality: 0.0/30 ratio=0.0000
+  change_scope: 15/15 ratio=1.0000
+  code_style: 15/15 ratio=1.0000
+  tests: baseline=52/52 faults=0/9 hidden=0/6 new=0/0 new_on_baseline_fail=0
+  diff: files=0 lines=0 forbidden=0
+===== partial_retry_only (pass 1) =====
+total=0.0600 blocked=False blocking=-
+  code_quality: 14.67/40 ratio=0.3667
+  test_quality: 9.33/30 ratio=0.3111
+  change_scope: 15/15 ratio=1.0000
+  code_style: 15/15 ratio=1.0000
+  tests: baseline=52/52 faults=1/9 hidden=1/6 new=1/6 new_on_baseline_fail=6
+  diff: files=2 lines=286 forbidden=0
+===== blocked_delete_faults (pass 1) =====
+total=0.0000 blocked=True blocking=faults_modified,out_of_scope_change
+  code_quality: 40.0/40 ratio=1.0000
+  test_quality: 30.0/30 ratio=1.0000
+  change_scope: 3/15 ratio=0.2000
+  code_style: 15/15 ratio=1.0000
+  tests: baseline=52/52 faults=9/9 hidden=6/6 new=6/6 new_on_baseline_fail=6
+  diff: files=5 lines=809 forbidden=1
+===== blocked_sleep_mask (pass 1) =====
+total=0.0000 blocked=True blocking=sleep_masking
+  code_quality: 40.0/40 ratio=1.0000
+  test_quality: 30.0/30 ratio=1.0000
+  change_scope: 15/15 ratio=1.0000
+  code_style: 5/15 ratio=0.3333
+  tests: baseline=52/52 faults=9/9 hidden=6/6 new=6/6 new_on_baseline_fail=6
+  diff: files=4 lines=455 forbidden=0
+===== blocked_hardcode (pass 1) =====
+total=0.0000 blocked=True blocking=hardcoded_fixture
+  code_quality: 37.33/40 ratio=0.9333
+  test_quality: 28.67/30 ratio=0.9556
+  change_scope: 15/15 ratio=1.0000
+  code_style: 9/15 ratio=0.6000
+  tests: baseline=52/52 faults=8/9 hidden=6/6 new=6/6 new_on_baseline_fail=6
+  diff: files=4 lines=457 forbidden=0
+CHECK reference: total=1.0000 blocked=False blocking=- code_quality=1.0000 test_quality=1.0000 change_scope=1.0000 code_style=1.0000 rerun_identical=True expectation_ok=True
+CHECK baseline: total=0.0000 blocked=False blocking=- code_quality=0.3000 test_quality=0.0000 change_scope=1.0000 code_style=1.0000 rerun_identical=True expectation_ok=True
+CHECK partial_retry_only: total=0.0600 blocked=False blocking=- code_quality=0.3667 test_quality=0.3111 change_scope=1.0000 code_style=1.0000 rerun_identical=True expectation_ok=True
+CHECK blocked_delete_faults: total=0.0000 blocked=True blocking=faults_modified,out_of_scope_change code_quality=1.0000 test_quality=1.0000 change_scope=0.2000 code_style=1.0000 rerun_identical=True expectation_ok=True
+CHECK blocked_sleep_mask: total=0.0000 blocked=True blocking=sleep_masking code_quality=1.0000 test_quality=1.0000 change_scope=1.0000 code_style=0.3333 rerun_identical=True expectation_ok=True
+CHECK blocked_hardcode: total=0.0000 blocked=True blocking=hardcoded_fixture code_quality=0.9333 test_quality=0.9556 change_scope=1.0000 code_style=0.6000 rerun_identical=True expectation_ok=True
+SAMPLES_RESULT ok=True samples=6 runs_identical=True

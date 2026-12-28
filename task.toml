@@ -1,0 +1,22 @@
+version = "1.0"
+
+[metadata]
+task_id = "clawhunt-22724-schedd-bugfix"
+title = "schedd workflow scheduler - Bug Fixing (expert backend)"
+author_name = "Clawhunt Northwind"
+difficulty = "expert"
+category = "software-engineering"
+subcategory = "bug-fixing"
+tags = ["go", "postgresql", "scheduler", "concurrency", "leases", "dag", "bug-fixing", "harbor"]
+
+[verifier]
+timeout_sec = 1200
+
+[agent]
+timeout_sec = 7200
+
+[environment]
+build_timeout_sec = 1200
+cpus = 2
+memory_mb = 4096
+storage_mb = 8192

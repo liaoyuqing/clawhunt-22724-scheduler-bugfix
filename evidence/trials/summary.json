@@ -1,0 +1,105 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "changed_files": [
+        "dag/dag.go",
+        "lease/lease.go",
+        "retry/retry.go",
+        "tests/edge/edge_test.go"
+      ],
+      "date": "2026-12-28",
+      "diff_file": "evidence/trials/attempt1/diff.patch",
+      "duration_seconds": 823.0,
+      "ended_at_utc": "2026-12-28T09:52:04+00:00",
+      "grade_blocked": false,
+      "grade_blocking": [],
+      "grade_file": "evidence/trials/attempt1/grade.json",
+      "grade_total": 1.0,
+      "instruction_file": "evidence/trials/attempt1/instruction.md",
+      "model": "deepseek-v4.1-flash-eco-1214",
+      "notes": "independent subagent trial; clean workspace copy (instruction+buggy repo only); solution/tests/evidence not provided; reported self-test 68 tests pass (52 baseline + 9 faults + 7 own edge tests), go vet clean, repro fixed 8/8 OK; solver reconstructed baseline in a temp copy and reported its 7 new tests fail there; added sorted tenant pre-locks for multi-tenant deadlock avoidance (extra beyond reference). Harness note: the trial copy was taken before a gofmt-only fix to baseline cmd/repro/main.go (a file the solver did not modify); the corrected formatting-only file was synced into the trial workspace before this final re-grade, removing an out-of-scope artifact that was not caused by the solver.",
+      "prompt_file": "evidence/trials/attempt1/prompt.md",
+      "provider": "opendesign2github",
+      "result_file": "evidence/trials/attempt1/result.md",
+      "scores": {
+        "change_scope": {
+          "max": 15,
+          "points": 15,
+          "ratio": 1.0
+        },
+        "code_quality": {
+          "max": 40,
+          "points": 40.0,
+          "ratio": 1.0
+        },
+        "code_style": {
+          "max": 15,
+          "points": 15,
+          "ratio": 1.0
+        },
+        "test_quality": {
+          "max": 30,
+          "points": 30.0,
+          "ratio": 1.0
+        }
+      },
+      "started_at_utc": "2026-12-28T09:38:21Z",
+      "tokens": "not measured (subagent runtime does not expose token counters)",
+      "tool_calls": "not measured"
+    },
+    {
+      "attempt": 2,
+      "changed_files": [
+        "dag/dag.go",
+        "lease/lease.go",
+        "retry/retry.go",
+        "tests/edge/dag_edge_test.go",
+        "tests/edge/edge_test.go",
+        "tests/edge/lease_edge_test.go",
+        "tests/edge/retry_quota_edge_test.go"
+      ],
+      "date": "2026-12-28",
+      "diff_file": "evidence/trials/attempt2/diff.patch",
+      "duration_seconds": 799.0,
+      "ended_at_utc": "2026-12-28T09:51:40+00:00",
+      "grade_blocked": false,
+      "grade_blocking": [],
+      "grade_file": "evidence/trials/attempt2/grade.json",
+      "grade_total": 1.0,
+      "instruction_file": "evidence/trials/attempt2/instruction.md",
+      "model": "deepseek-v4.1-flash-eco-1214",
+      "notes": "independent subagent trial; clean workspace copy (instruction+buggy repo only); solution/tests/evidence not provided; reported self-test 69 tests pass (52 baseline + 9 faults + 8 own tests across 4 test files), go vet clean; repro.sh not run by solver; solver did not empirically re-run new tests against baseline. Harness note: the trial copy was taken before a gofmt-only fix to baseline cmd/repro/main.go (a file the solver did not modify); the corrected formatting-only file was synced into the trial workspace before this final re-grade, removing an out-of-scope artifact that was not caused by the solver.",
+      "prompt_file": "evidence/trials/attempt2/prompt.md",
+      "provider": "opendesign2github",
+      "result_file": "evidence/trials/attempt2/result.md",
+      "scores": {
+        "change_scope": {
+          "max": 15,
+          "points": 15,
+          "ratio": 1.0
+        },
+        "code_quality": {
+          "max": 40,
+          "points": 40.0,
+          "ratio": 1.0
+        },
+        "code_style": {
+          "max": 15,
+          "points": 15,
+          "ratio": 1.0
+        },
+        "test_quality": {
+          "max": 30,
+          "points": 30.0,
+          "ratio": 1.0
+        }
+      },
+      "started_at_utc": "2026-12-28T09:38:21Z",
+      "tokens": "not measured (subagent runtime does not expose token counters)",
+      "tool_calls": "not measured"
+    }
+  ],
+  "date": "2026-12-28",
+  "model_note": "only authorized subagent model route in this environment (deepseek-v4.1-flash-eco-1214 via opendesign2github); same model as the delivery agent"
+}

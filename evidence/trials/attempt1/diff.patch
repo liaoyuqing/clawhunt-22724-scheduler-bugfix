@@ -1,0 +1,674 @@
+--- a/dag/dag.go
++++ b/dag/dag.go
+@@ -24,7 +24,7 @@
+ // statuses can be promoted to ready. A task without dependencies is ready.
+ func Ready(depStatuses []Status) bool {
+ 	for _, s := range depStatuses {
+-		if s != StatusSucceeded && s != StatusSkipped {
++		if s != StatusSucceeded {
+ 			return false
+ 		}
+ 	}
+@@ -34,6 +34,11 @@
+ // ShouldSkip reports whether a pending task must be skipped because an
+ // upstream dependency can never succeed.
+ func ShouldSkip(depStatuses []Status) bool {
++	for _, s := range depStatuses {
++		if s == StatusFailed || s == StatusSkipped {
++			return true
++		}
++	}
+ 	return false
+ }
+ 
+--- a/lease/lease.go
++++ b/lease/lease.go
+@@ -6,6 +6,7 @@
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"sort"
+ 	"time"
+ 
+ 	"github.com/jackc/pgx/v5"
+@@ -70,23 +71,25 @@
+ 	defer tx.Rollback(ctx)
+ 
+ 	rows, err := tx.Query(ctx, `
+-		SELECT id, tenant_id
++		SELECT id, tenant_id, status
+ 		FROM tasks
+ 		WHERE (status IN ('ready', 'retrying') AND (next_attempt_at IS NULL OR next_attempt_at <= $1))
+-		   OR (status = 'running' AND lease_expires_at < $1)
++		   OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at <= $1))
+ 		ORDER BY id
+-		LIMIT $2`, now, limit)
++		LIMIT $2
++		FOR UPDATE SKIP LOCKED`, now, limit)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	type candidate struct {
+ 		id     string
+ 		tenant string
++		status string
+ 	}
+ 	var candidates []candidate
+ 	for rows.Next() {
+ 		var c candidate
+-		if err := rows.Scan(&c.id, &c.tenant); err != nil {
++		if err := rows.Scan(&c.id, &c.tenant, &c.status); err != nil {
+ 			rows.Close()
+ 			return nil, err
+ 		}
+@@ -97,8 +100,47 @@
+ 		return nil, err
+ 	}
+ 
++	// Lock the candidate tenants up front in a stable order. Quota updates
++	// below need row locks on tenants; taking them in sorted order keeps two
++	// concurrent multi-tenant claims from deadlocking on different task
++	// orders.
++	tenantSet := make(map[string]struct{}, len(candidates))
++	for _, c := range candidates {
++		tenantSet[c.tenant] = struct{}{}
++	}
++	if len(tenantSet) > 0 {
++		tenants := make([]string, 0, len(tenantSet))
++		for id := range tenantSet {
++			tenants = append(tenants, id)
++		}
++		sort.Strings(tenants)
++		tenantRows, err := tx.Query(ctx, `SELECT id FROM tenants WHERE id = ANY($1) ORDER BY id FOR UPDATE`, tenants)
++		if err != nil {
++			return nil, err
++		}
++		for tenantRows.Next() {
++			var id string
++			if err := tenantRows.Scan(&id); err != nil {
++				tenantRows.Close()
++				return nil, err
++			}
++		}
++		tenantRows.Close()
++		if err := tenantRows.Err(); err != nil {
++			return nil, err
++		}
++	}
++
+ 	var claims []Claim
+ 	for _, c := range candidates {
++		if c.status == "running" {
++			// The expired attempt still owns its tenant slot. Return that slot
++			// before acquiring the slot for the replacement attempt so a
++			// reclaimed task can never need two slots at once.
++			if err := quota.ReleaseTx(ctx, tx, c.tenant); err != nil {
++				return nil, err
++			}
++		}
+ 		ok, err := quota.AcquireTx(ctx, tx, c.tenant)
+ 		if err != nil {
+ 			return nil, err
+@@ -113,7 +155,12 @@
+ 			SET status = 'running', lease_owner = $1, lease_token = lease_token + 1,
+ 			    lease_expires_at = $2, attempts = attempts + 1, next_attempt_at = NULL
+ 			WHERE id = $3
+-			RETURNING lease_token, attempts`, worker, rel, c.id).Scan(&token, &attempts)
++			  AND ((status IN ('ready', 'retrying') AND (next_attempt_at IS NULL OR next_attempt_at <= $4))
++			       OR (status = 'running' AND (lease_expires_at IS NULL OR lease_expires_at <= $4)))
++			RETURNING lease_token, attempts`, worker, rel, c.id, now).Scan(&token, &attempts)
++		if errors.Is(err, pgx.ErrNoRows) {
++			continue
++		}
+ 		if err != nil {
+ 			return nil, fmt.Errorf("claim task %s: %w", c.id, err)
+ 		}
+@@ -130,8 +177,10 @@
+ 	now := m.clock.Now()
+ 	expires := now.Add(m.ttl)
+ 	tag, err := m.pool.Exec(ctx,
+-		`UPDATE tasks SET lease_expires_at = $1 WHERE id = $2 AND status = 'running'`,
+-		expires, taskID)
++		`UPDATE tasks SET lease_expires_at = $1
++		 WHERE id = $2 AND status = 'running' AND lease_token = $3
++		   AND lease_expires_at > $4`,
++		expires, taskID, token, now)
+ 	if err != nil {
+ 		return time.Time{}, err
+ 	}
+@@ -145,11 +194,13 @@
+ // identified by (taskID, token). It returns ErrStaleLease when the task is
+ // not currently running.
+ func (m *Manager) RecordEffect(ctx context.Context, taskID string, token int64, effectKey string) error {
++	now := m.clock.Now()
+ 	tag, err := m.pool.Exec(ctx, `
+ 		INSERT INTO task_runs (task_id, attempt, lease_token, effect_key)
+ 		SELECT t.id, t.attempts, t.lease_token, $2
+ 		FROM tasks t
+-		WHERE t.id = $1`, taskID, effectKey)
++		WHERE t.id = $1 AND t.status = 'running' AND t.lease_token = $3
++		  AND t.lease_expires_at > $4`, taskID, effectKey, token, now)
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -174,8 +225,9 @@
+ 		UPDATE tasks
+ 		SET status = 'succeeded', lease_owner = NULL, lease_expires_at = NULL,
+ 		    next_attempt_at = NULL, finished_at = $1
+-		WHERE id = $2 AND status = 'running'
+-		RETURNING tenant_id, workflow_id`, now, taskID).Scan(&tenant, &workflow)
++		WHERE id = $2 AND status = 'running' AND lease_token = $3
++		  AND lease_expires_at > $1
++		RETURNING tenant_id, workflow_id`, now, taskID, token).Scan(&tenant, &workflow)
+ 	if errors.Is(err, pgx.ErrNoRows) {
+ 		return ErrStaleLease
+ 	}
+@@ -194,6 +246,7 @@
+ // Skip marks taskID skipped, returns its concurrency slot and propagates
+ // terminal dependency state to dependent tasks in one transaction.
+ func (m *Manager) Skip(ctx context.Context, taskID string, token int64) error {
++	now := m.clock.Now()
+ 	tx, err := m.pool.Begin(ctx)
+ 	if err != nil {
+ 		return err
+@@ -204,8 +257,9 @@
+ 	err = tx.QueryRow(ctx, `
+ 		UPDATE tasks
+ 		SET status = 'skipped', lease_owner = NULL, lease_expires_at = NULL, next_attempt_at = NULL
+-		WHERE id = $1 AND status = 'running'
+-		RETURNING tenant_id, workflow_id`, taskID).Scan(&tenant, &workflow)
++		WHERE id = $1 AND status = 'running' AND lease_token = $2
++		  AND lease_expires_at > $3
++		RETURNING tenant_id, workflow_id`, taskID, token, now).Scan(&tenant, &workflow)
+ 	if errors.Is(err, pgx.ErrNoRows) {
+ 		return ErrStaleLease
+ 	}
+@@ -225,6 +279,7 @@
+ // the retry policy or marks the task terminally failed once max_attempts is
+ // reached.
+ func (m *Manager) Fail(ctx context.Context, taskID string, token int64, cause string) error {
++	now := m.clock.Now()
+ 	tx, err := m.pool.Begin(ctx)
+ 	if err != nil {
+ 		return err
+@@ -236,7 +291,9 @@
+ 	err = tx.QueryRow(ctx, `
+ 		SELECT tenant_id, workflow_id, attempts, max_attempts
+ 		FROM tasks
+-		WHERE id = $1 AND status = 'running'`, taskID).Scan(&tenant, &workflow, &attempts, &maxAttempts)
++		WHERE id = $1 AND status = 'running' AND lease_token = $2
++		  AND lease_expires_at > $3
++		FOR UPDATE`, taskID, token, now).Scan(&tenant, &workflow, &attempts, &maxAttempts)
+ 	if errors.Is(err, pgx.ErrNoRows) {
+ 		return ErrStaleLease
+ 	}
+@@ -249,14 +306,20 @@
+ 	if attempts >= maxAttempts {
+ 		status = "failed"
+ 	} else {
+-		n := time.Now().Add(retry.Backoff(attempts))
++		n := now.Add(retry.Backoff(attempts))
+ 		nextAttempt = &n
+ 	}
+ 	_, err = tx.Exec(ctx, `
+ 		UPDATE tasks
+ 		SET status = $1, next_attempt_at = $2, lease_owner = NULL, lease_expires_at = NULL, last_error = $3
+-		WHERE id = $4`, status, nextAttempt, cause, taskID)
+-	if err != nil {
++		WHERE id = $4 AND lease_token = $5`, status, nextAttempt, cause, taskID, token)
++	if err != nil {
++		return err
++	}
++	if err := quota.ReleaseTx(ctx, tx, tenant); err != nil {
++		return err
++	}
++	if _, err := dag.PropagateTx(ctx, tx, workflow); err != nil {
+ 		return err
+ 	}
+ 	return tx.Commit(ctx)
+--- a/retry/retry.go
++++ b/retry/retry.go
+@@ -17,6 +17,15 @@
+ 	if attemptUsed < 1 {
+ 		attemptUsed = 1
+ 	}
+-	seconds := int32(1) << (attemptUsed - 1)
+-	return time.Duration(seconds) * time.Second
++	delay := BaseDelay
++	for i := 1; i < attemptUsed; i++ {
++		if delay >= MaxDelay {
++			break
++		}
++		delay *= 2
++	}
++	if delay > MaxDelay {
++		delay = MaxDelay
++	}
++	return delay
+ }
+--- a/tests/edge/edge_test.go
++++ b/tests/edge/edge_test.go
+@@ -0,0 +1,423 @@
++// Package edge_test contains regression tests added for the four schedd
++// production incidents. Each test exercises public API behaviour against
++// PostgreSQL and is intentionally independent of the baseline suite.
++package edge_test
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"runtime"
++	"sync"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/jackc/pgx/v5/pgxpool"
++
++	"schedd"
++	"schedd/lease"
++	"schedd/pgtest"
++	"schedd/quota"
++	"schedd/retry"
++	"schedd/scheduler"
++)
++
++var edgeClock = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
++
++func edgeTaskStatus(t *testing.T, pool *pgxpool.Pool, taskID string) string {
++	t.Helper()
++	var status string
++	if err := pool.QueryRow(context.Background(), `SELECT status FROM tasks WHERE id = $1`, taskID).Scan(&status); err != nil {
++		t.Fatalf("read status(%s): %v", taskID, err)
++	}
++	return status
++}
++
++func edgeInUse(t *testing.T, pool *pgxpool.Pool, tenantID string) int {
++	t.Helper()
++	n, err := quota.InUse(context.Background(), pool, tenantID)
++	if err != nil {
++		t.Fatalf("InUse(%s): %v", tenantID, err)
++	}
++	return n
++}
++
++// A tenant row lock makes every claimer that selected the task queue behind
++// the same row; only one of them may end up holding the claim.
++func TestConcurrentClaimHasSingleWinner(t *testing.T) {
++	ctx := context.Background()
++	pool := pgtest.New(t)
++	clk := schedd.NewManualClock(edgeClock)
++	m := lease.NewManager(pool, clk, 30*time.Second)
++	pgtest.SeedTenant(t, pool, "tenant-edge-claim", 10)
++	pgtest.SeedWorkflow(t, pool, "wf-edge-claim", "tenant-edge-claim")
++	pgtest.SeedTask(t, pool, "task-edge-claim", "wf-edge-claim", "tenant-edge-claim", "ready", 5)
++
++	lockTx, err := pool.Begin(ctx)
++	if err != nil {
++		t.Fatalf("begin lock tx: %v", err)
++	}
++	defer lockTx.Rollback(ctx)
++	if _, err := lockTx.Exec(ctx, `SELECT 1 FROM tenants WHERE id = $1 FOR UPDATE`, "tenant-edge-claim"); err != nil {
++		t.Fatalf("lock tenant row: %v", err)
++	}
++
++	const workers = 6
++	var wg sync.WaitGroup
++	var finished atomic.Int32
++	results := make([][]lease.Claim, workers)
++	errs := make([]error, workers)
++	start := make(chan struct{})
++	for i := 0; i < workers; i++ {
++		wg.Add(1)
++		go func(i int) {
++			defer wg.Done()
++			<-start
++			results[i], errs[i] = m.ClaimNext(ctx, fmt.Sprintf("edge-worker-%d", i), 5)
++			finished.Add(1)
++		}(i)
++	}
++	close(start)
++
++	// Release the tenant row once either a second claimer is visibly blocked
++	// (the unfixed code) or every claimer except the row-lock holder finished
++	// (the fixed code skips the locked task row).
++	deadline := time.Now().Add(5 * time.Second)
++	for {
++		if finished.Load() >= workers-1 {
++			break
++		}
++		var waiting int
++		if err := pool.QueryRow(ctx, `
++			SELECT count(*) FROM pg_stat_activity
++			WHERE datname = current_database()
++			  AND state = 'active'
++			  AND wait_event_type = 'Lock'
++			  AND query LIKE '%UPDATE tenants SET in_use = in_use + 1%'`).Scan(&waiting); err != nil {
++			t.Fatalf("count blocked acquirers: %v", err)
++		}
++		if waiting >= 2 {
++			break
++		}
++		if time.Now().After(deadline) {
++			t.Fatal("timed out waiting for concurrent claimers to contend")
++		}
++		runtime.Gosched()
++	}
++	if err := lockTx.Rollback(ctx); err != nil {
++		t.Fatalf("release tenant row: %v", err)
++	}
++	wg.Wait()
++
++	total := 0
++	for i := range results {
++		if errs[i] != nil {
++			t.Fatalf("claim %d: %v", i, errs[i])
++		}
++		total += len(results[i])
++	}
++	if total != 1 {
++		t.Fatalf("concurrent claims=%d, want exactly 1", total)
++	}
++	if got := pgtest.CountInt(t, pool, `SELECT attempts FROM tasks WHERE id = 'task-edge-claim'`); got != 1 {
++		t.Fatalf("stored attempts=%d, want 1", got)
++	}
++	if got := edgeInUse(t, pool, "tenant-edge-claim"); got != 1 {
++		t.Fatalf("in_use=%d, want 1", got)
++	}
++}
++
++func TestSkippedDependencySkipsTransitiveChain(t *testing.T) {
++	ctx := context.Background()
++	pool := pgtest.New(t)
++	clk := schedd.NewManualClock(edgeClock)
++	m := lease.NewManager(pool, clk, 30*time.Second)
++	pgtest.SeedTenant(t, pool, "tenant-edge-skip", 10)
++	pgtest.SeedWorkflow(t, pool, "wf-edge-skip", "tenant-edge-skip")
++	for _, id := range []string{"task-edge-skip", "task-edge-mid", "task-edge-tail"} {
++		pgtest.SeedTask(t, pool, id, "wf-edge-skip", "tenant-edge-skip", "pending", 1)
++	}
++	pgtest.SeedDep(t, pool, "task-edge-mid", "task-edge-skip")
++	pgtest.SeedDep(t, pool, "task-edge-tail", "task-edge-mid")
++	executed := map[string]int{}
++	eng := scheduler.NewEngine(pool, m, clk, func(ctx context.Context, c lease.Claim) scheduler.Outcome {
++		executed[c.TaskID]++
++		if c.TaskID == "task-edge-skip" {
++			return scheduler.OutcomeSkipped
++		}
++		return scheduler.OutcomeSucceeded
++	})
++	for i := 0; i < 4; i++ {
++		if _, err := eng.RunOnce(ctx, "edge-worker"); err != nil {
++			t.Fatalf("tick %d: %v", i, err)
++		}
++	}
++	if executed["task-edge-skip"] != 1 {
++		t.Fatalf("skipped task executions=%d, want 1", executed["task-edge-skip"])
++	}
++	if executed["task-edge-mid"] != 0 || executed["task-edge-tail"] != 0 {
++		t.Fatalf("dependents of skipped task executed: mid=%d tail=%d", executed["task-edge-mid"], executed["task-edge-tail"])
++	}
++	for _, id := range []string{"task-edge-mid", "task-edge-tail"} {
++		if got := edgeTaskStatus(t, pool, id); got != "skipped" {
++			t.Fatalf("status(%s)=%s, want skipped", id, got)
++		}
++	}
++}
++
++func TestFailedDependencySkipsTransitiveChain(t *testing.T) {
++	ctx := context.Background()
++	pool := pgtest.New(t)
++	clk := schedd.NewManualClock(edgeClock)
++	m := lease.NewManager(pool, clk, 30*time.Second)
++	pgtest.SeedTenant(t, pool, "tenant-edge-fail", 10)
++	pgtest.SeedWorkflow(t, pool, "wf-edge-fail", "tenant-edge-fail")
++	for _, id := range []string{"task-edge-fail", "task-edge-child", "task-edge-grandchild"} {
++		pgtest.SeedTask(t, pool, id, "wf-edge-fail", "tenant-edge-fail", "pending", 1)
++	}
++	pgtest.SeedDep(t, pool, "task-edge-child", "task-edge-fail")
++	pgtest.SeedDep(t, pool, "task-edge-grandchild", "task-edge-child")
++	executed := map[string]int{}
++	eng := scheduler.NewEngine(pool, m, clk, func(ctx context.Context, c lease.Claim) scheduler.Outcome {
++		executed[c.TaskID]++
++		if c.TaskID == "task-edge-fail" {
++			return scheduler.OutcomeFailed
++		}
++		return scheduler.OutcomeSucceeded
++	})
++	for i := 0; i < 4; i++ {
++		if _, err := eng.RunOnce(ctx, "edge-worker"); err != nil {
++			t.Fatalf("tick %d: %v", i, err)
++		}
++	}
++	if executed["task-edge-fail"] != 1 {
++		t.Fatalf("failed task executions=%d, want 1", executed["task-edge-fail"])
++	}
++	if executed["task-edge-child"] != 0 || executed["task-edge-grandchild"] != 0 {
++		t.Fatalf("dependents of failed task executed: child=%d grandchild=%d", executed["task-edge-child"], executed["task-edge-grandchild"])
++	}
++	for _, id := range []string{"task-edge-child", "task-edge-grandchild"} {
++		if got := edgeTaskStatus(t, pool, id); got != "skipped" {
++			t.Fatalf("status(%s)=%s, want skipped", id, got)
++		}
++	}
++}
++
++func TestBackoffBoundaryAndSaturation(t *testing.T) {
++	cases := []struct {
++		attempt int
++		want    time.Duration
++	}{
++		{1, time.Second},
++		{2, 2 * time.Second},
++		{3, 4 * time.Second},
++		{12, 2048 * time.Second},
++		{13, retry.MaxDelay},
++		{31, retry.MaxDelay},
++		{32, retry.MaxDelay},
++		{33, retry.MaxDelay},
++		{64, retry.MaxDelay},
++		{1000, retry.MaxDelay},
++	}
++	for _, tc := range cases {
++		if got := retry.Backoff(tc.attempt); got != tc.want {
++			t.Fatalf("Backoff(%d)=%s, want %s", tc.attempt, got, tc.want)
++		}
++	}
++	prev := time.Duration(0)
++	for a := 1; a <= 100; a++ {
++		got := retry.Backoff(a)
++		if got <= 0 || got > retry.MaxDelay {
++			t.Fatalf("Backoff(%d)=%s, want in (0, %s]", a, got, retry.MaxDelay)
++		}
++		if got < prev {
++			t.Fatalf("Backoff(%d)=%s decreased from %s", a, got, prev)
++		}
++		prev = got
++	}
++}
++
++func TestRepeatedFailuresReleaseQuotaAndAllowNewTask(t *testing.T) {
++	ctx := context.Background()
++	pool := pgtest.New(t)
++	clk := schedd.NewManualClock(edgeClock)
++	m := lease.NewManager(pool, clk, 30*time.Second)
++	pgtest.SeedTenant(t, pool, "tenant-edge-quota", 1)
++	pgtest.SeedWorkflow(t, pool, "wf-edge-quota", "tenant-edge-quota")
++	pgtest.SeedTask(t, pool, "task-edge-retry", "wf-edge-quota", "tenant-edge-quota", "ready", 20)
++
++	failCalls := 0
++	eng := scheduler.NewEngine(pool, m, clk, func(ctx context.Context, c lease.Claim) scheduler.Outcome {
++		if c.TaskID == "task-edge-retry" {
++			failCalls++
++			return scheduler.OutcomeFailed
++		}
++		return scheduler.OutcomeSucceeded
++	})
++	for i := 0; i < 20; i++ {
++		executed, err := eng.RunOnce(ctx, "edge-worker")
++		if err != nil {
++			t.Fatalf("tick %d: %v", i+1, err)
++		}
++		if executed != 1 {
++			t.Fatalf("tick %d: executed=%d, want 1", i+1, executed)
++		}
++		if got := edgeInUse(t, pool, "tenant-edge-quota"); got != 0 {
++			t.Fatalf("tick %d: in_use=%d, want 0 after failed attempt", i+1, got)
++		}
++		if i < 19 {
++			var next time.Time
++			if err := pool.QueryRow(ctx, `SELECT next_attempt_at FROM tasks WHERE id = 'task-edge-retry'`).Scan(&next); err != nil {
++				t.Fatalf("tick %d: read next_attempt_at: %v", i+1, err)
++			}
++			if next.IsZero() {
++				t.Fatalf("tick %d: next_attempt_at is NULL before max_attempts", i+1)
++			}
++			clk.Set(next)
++		}
++	}
++	if failCalls != 20 {
++		t.Fatalf("failed attempts=%d, want 20", failCalls)
++	}
++	if got := edgeTaskStatus(t, pool, "task-edge-retry"); got != "failed" {
++		t.Fatalf("status after 20 failures=%s, want failed", got)
++	}
++
++	pgtest.SeedTask(t, pool, "task-edge-next", "wf-edge-quota", "tenant-edge-quota", "ready", 1)
++	executed, err := eng.RunOnce(ctx, "edge-worker")
++	if err != nil {
++		t.Fatalf("tick after failures: %v", err)
++	}
++	if executed != 1 {
++		t.Fatalf("new task after 20 failures: executed=%d, want 1", executed)
++	}
++	if got := edgeTaskStatus(t, pool, "task-edge-next"); got != "succeeded" {
++		t.Fatalf("new task status=%s, want succeeded", got)
++	}
++	if got := edgeInUse(t, pool, "tenant-edge-quota"); got != 0 {
++		t.Fatalf("in_use=%d after new task, want 0", got)
++	}
++}
++
++func TestStaleWorkerFencedFromAllLeaseOperations(t *testing.T) {
++	ctx := context.Background()
++	pool := pgtest.New(t)
++	clk := schedd.NewManualClock(edgeClock)
++	m := lease.NewManager(pool, clk, 30*time.Second)
++	pgtest.SeedTenant(t, pool, "tenant-edge-fence", 10)
++	pgtest.SeedWorkflow(t, pool, "wf-edge-fence", "tenant-edge-fence")
++	tasks := map[string]string{
++		"effect":   "task-edge-fence-effect",
++		"renew":    "task-edge-fence-renew",
++		"complete": "task-edge-fence-complete",
++		"skip":     "task-edge-fence-skip",
++		"fail":     "task-edge-fence-fail",
++	}
++	for _, id := range tasks {
++		pgtest.SeedTask(t, pool, id, "wf-edge-fence", "tenant-edge-fence", "ready", 3)
++	}
++	first, err := m.ClaimNext(ctx, "edge-worker-1", 10)
++	if err != nil || len(first) != 5 {
++		t.Fatalf("first claim: claims=%d err=%v, want 5/nil", len(first), err)
++	}
++	oldTokens := map[string]int64{}
++	for _, c := range first {
++		oldTokens[c.TaskID] = c.Token
++	}
++	clk.Advance(31 * time.Second)
++	second, err := m.ClaimNext(ctx, "edge-worker-2", 10)
++	if err != nil || len(second) != 5 {
++		t.Fatalf("reclaim: claims=%d err=%v, want 5/nil", len(second), err)
++	}
++	newTokens := map[string]int64{}
++	for _, c := range second {
++		newTokens[c.TaskID] = c.Token
++	}
++
++	if err := m.RecordEffect(ctx, tasks["effect"], oldTokens[tasks["effect"]], "edge-effect"); !errors.Is(err, lease.ErrStaleLease) {
++		t.Fatalf("stale RecordEffect: err=%v, want ErrStaleLease", err)
++	}
++	if _, err := m.Renew(ctx, tasks["renew"], oldTokens[tasks["renew"]]); !errors.Is(err, lease.ErrStaleLease) {
++		t.Fatalf("stale Renew: err=%v, want ErrStaleLease", err)
++	}
++	if err := m.Complete(ctx, tasks["complete"], oldTokens[tasks["complete"]]); !errors.Is(err, lease.ErrStaleLease) {
++		t.Fatalf("stale Complete: err=%v, want ErrStaleLease", err)
++	}
++	if err := m.Skip(ctx, tasks["skip"], oldTokens[tasks["skip"]]); !errors.Is(err, lease.ErrStaleLease) {
++		t.Fatalf("stale Skip: err=%v, want ErrStaleLease", err)
++	}
++	if err := m.Fail(ctx, tasks["fail"], oldTokens[tasks["fail"]], "stale"); !errors.Is(err, lease.ErrStaleLease) {
++		t.Fatalf("stale Fail: err=%v, want ErrStaleLease", err)
++	}
++
++	if err := m.RecordEffect(ctx, tasks["effect"], newTokens[tasks["effect"]], "edge-effect"); err != nil {
++		t.Fatalf("current RecordEffect: %v", err)
++	}
++	if _, err := m.Renew(ctx, tasks["renew"], newTokens[tasks["renew"]]); err != nil {
++		t.Fatalf("current Renew: %v", err)
++	}
++	if err := m.Complete(ctx, tasks["complete"], newTokens[tasks["complete"]]); err != nil {
++		t.Fatalf("current Complete: %v", err)
++	}
++	if err := m.Skip(ctx, tasks["skip"], newTokens[tasks["skip"]]); err != nil {
++		t.Fatalf("current Skip: %v", err)
++	}
++	if err := m.Fail(ctx, tasks["fail"], newTokens[tasks["fail"]], "boom"); err != nil {
++		t.Fatalf("current Fail: %v", err)
++	}
++
++	if got := edgeTaskStatus(t, pool, tasks["effect"]); got != "running" {
++		t.Fatalf("effect task status=%s, want running", got)
++	}
++	if got := pgtest.CountInt(t, pool, `SELECT count(*) FROM task_runs WHERE task_id = $1 AND lease_token = $2`, tasks["effect"], newTokens[tasks["effect"]]); got != 1 {
++		t.Fatalf("current effect rows=%d, want 1", got)
++	}
++	if got := edgeTaskStatus(t, pool, tasks["renew"]); got != "running" {
++		t.Fatalf("renew task status=%s, want running", got)
++	}
++	if got := edgeTaskStatus(t, pool, tasks["complete"]); got != "succeeded" {
++		t.Fatalf("complete task status=%s, want succeeded", got)
++	}
++	if got := edgeTaskStatus(t, pool, tasks["skip"]); got != "skipped" {
++		t.Fatalf("skip task status=%s, want skipped", got)
++	}
++	if got := edgeTaskStatus(t, pool, tasks["fail"]); got != "retrying" {
++		t.Fatalf("fail task status=%s, want retrying", got)
++	}
++}
++
++func TestExactLeaseExpiryReclaimsSingleSlot(t *testing.T) {
++	ctx := context.Background()
++	pool := pgtest.New(t)
++	clk := schedd.NewManualClock(edgeClock)
++	m := lease.NewManager(pool, clk, 30*time.Second)
++	pgtest.SeedTenant(t, pool, "tenant-edge-expiry", 1)
++	pgtest.SeedWorkflow(t, pool, "wf-edge-expiry", "tenant-edge-expiry")
++	pgtest.SeedTask(t, pool, "task-edge-expiry", "wf-edge-expiry", "tenant-edge-expiry", "ready", 3)
++
++	first, err := m.ClaimNext(ctx, "edge-worker-1", 5)
++	if err != nil || len(first) != 1 {
++		t.Fatalf("first claim: claims=%d err=%v, want 1/nil", len(first), err)
++	}
++	clk.Set(edgeClock.Add(30 * time.Second))
++	second, err := m.ClaimNext(ctx, "edge-worker-2", 5)
++	if err != nil {
++		t.Fatalf("reclaim at exact expiry: %v", err)
++	}
++	if len(second) != 1 {
++		t.Fatalf("reclaim at exact expiry returned %d claims, want 1", len(second))
++	}
++	if second[0].Attempts != 2 || second[0].Token != first[0].Token+1 || second[0].Worker != "edge-worker-2" {
++		t.Fatalf("unexpected boundary reclaim claim: %+v", second[0])
++	}
++	if got := edgeInUse(t, pool, "tenant-edge-expiry"); got != 1 {
++		t.Fatalf("in_use=%d after boundary reclaim, want 1", got)
++	}
++	if err := m.Complete(ctx, second[0].TaskID, second[0].Token); err != nil {
++		t.Fatalf("complete reclaimed task: %v", err)
++	}
++	if got := edgeInUse(t, pool, "tenant-edge-expiry"); got != 0 {
++		t.Fatalf("in_use=%d after completing reclaimed task, want 0", got)
++	}
++}

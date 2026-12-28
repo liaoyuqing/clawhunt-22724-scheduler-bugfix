@@ -1,0 +1,25 @@
+$ docker compose run --rm solve -> 0
+solve.sh: reference patch applied to /work
+ Network schedd-task_schedd_host Creating 
+ Network schedd-task_schedd_net Creating 
+ Volume schedd-task_state Creating 
+ Volume schedd-task_state Created 
+ Network schedd-task_schedd_net Created 
+ Network schedd-task_schedd_host Created 
+ Container schedd-task-db-1 Creating 
+ Container schedd-task-db-1 Created 
+ Container schedd-task-db-1 Starting 
+ Container schedd-task-db-1 Started 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-solve-run-3abb21939e63 Creating 
+ Container schedd-task-solve-run-3abb21939e63 Created 
+
+$ docker compose run --rm test all -> 0
+all exit=0 pass=73 fail=0
+ALL_OK pass=73 fail=0 exit=0
+ Container schedd-task-db-1 Running 
+ Container schedd-task-db-1 Waiting 
+ Container schedd-task-db-1 Healthy 
+ Container schedd-task-test-run-eded76407053 Creating 
+ Container schedd-task-test-run-eded76407053 Created 

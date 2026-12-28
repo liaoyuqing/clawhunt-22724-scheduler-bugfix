@@ -1,0 +1,72 @@
+[
+  {
+    "id": "M01",
+    "name": "lease_expiry_boundary_strict_lt",
+    "file": "lease/lease.go",
+    "old": "OR (status = 'running' AND lease_expires_at <= $1)",
+    "new": "OR (status = 'running' AND lease_expires_at < $1)"
+  },
+  {
+    "id": "M02",
+    "name": "effect_insert_unfenced",
+    "file": "lease/lease.go",
+    "old": "WHERE t.id = $1 AND t.status = 'running' AND t.lease_token = $2 AND t.lease_expires_at > $3`,",
+    "new": "WHERE t.id = $1 AND t.status = 'running' AND $2 >= 0 AND t.lease_expires_at > $3`,"
+  },
+  {
+    "id": "M03",
+    "name": "complete_ignores_lease_token",
+    "file": "lease/lease.go",
+    "old": "SET status = 'succeeded', lease_owner = NULL, lease_expires_at = NULL,\n\t\t    next_attempt_at = NULL, finished_at = $1\n\t\tWHERE id = $2 AND status = 'running' AND lease_token = $3",
+    "new": "SET status = 'succeeded', lease_owner = NULL, lease_expires_at = NULL,\n\t\t    next_attempt_at = NULL, finished_at = $1\n\t\tWHERE id = $2 AND status = 'running' AND $3 >= 0"
+  },
+  {
+    "id": "M04",
+    "name": "skipped_dependency_not_propagated",
+    "file": "dag/dag.go",
+    "old": "if s == StatusSkipped || s == StatusFailed {",
+    "new": "if s == StatusFailed {"
+  },
+  {
+    "id": "M05",
+    "name": "should_skip_disabled",
+    "file": "dag/dag.go",
+    "old": "func ShouldSkip(depStatuses []Status) bool {\n\tfor _, s := range depStatuses {\n\t\tif s == StatusSkipped || s == StatusFailed {\n\t\t\treturn true\n\t\t}\n\t}\n\treturn false\n}",
+    "new": "func ShouldSkip(depStatuses []Status) bool {\n\treturn false\n}"
+  },
+  {
+    "id": "M06",
+    "name": "backoff_int32_overflow",
+    "file": "retry/retry.go",
+    "old": "\tdelay := BaseDelay\n\tfor i := 1; i < attemptUsed; i++ {\n\t\tif delay >= MaxDelay/2 {\n\t\t\treturn MaxDelay\n\t\t}\n\t\tdelay *= 2\n\t}\n\tif delay > MaxDelay {\n\t\treturn MaxDelay\n\t}\n\treturn delay",
+    "new": "\tseconds := int32(1) << (attemptUsed - 1)\n\treturn time.Duration(seconds) * time.Second"
+  },
+  {
+    "id": "M07",
+    "name": "retry_uses_wall_clock",
+    "file": "lease/lease.go",
+    "old": "n := now.Add(retry.Backoff(attempts))",
+    "new": "n := time.Now().Add(retry.Backoff(attempts))"
+  },
+  {
+    "id": "M08",
+    "name": "failure_does_not_release_quota",
+    "file": "lease/lease.go",
+    "old": "\t\t    last_error = $3, finished_at = $4\n\t\tWHERE id = $5 AND lease_token = $6`, status, nextAttempt, cause, finished, taskID, token)\n\tif err != nil {\n\t\treturn err\n\t}\n\tif err := quota.ReleaseTx(ctx, tx, tenant); err != nil {\n\t\treturn err\n\t}",
+    "new": "\t\t    last_error = $3, finished_at = $4\n\t\tWHERE id = $5 AND lease_token = $6`, status, nextAttempt, cause, finished, taskID, token)\n\tif err != nil {\n\t\treturn err\n\t}"
+  },
+  {
+    "id": "M09",
+    "name": "expired_lease_reclaim_skips_release",
+    "file": "lease/lease.go",
+    "old": "\t\tif reclaim {\n\t\t\t// The expired attempt is over: hand its concurrency slot back inside\n\t\t\t// this transaction, then continue through the normal acquire path.\n\t\t\tif err := quota.ReleaseTx(ctx, tx, c.tenant); err != nil {\n\t\t\t\treturn nil, err\n\t\t\t}",
+    "new": "\t\tif reclaim {\n\t\t\t// The expired attempt is over: hand its concurrency slot back inside\n\t\t\t// this transaction, then continue through the normal acquire path."
+  },
+  {
+    "id": "M10",
+    "name": "claim_does_not_increment_attempts",
+    "file": "lease/lease.go",
+    "old": "lease_expires_at = $2, attempts = attempts + 1, next_attempt_at = NULL,",
+    "new": "lease_expires_at = $2, attempts = attempts, next_attempt_at = NULL,"
+  }
+]

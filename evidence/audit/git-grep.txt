@@ -1,0 +1,6 @@
+$ E:\Git\cmd\git.EXE -c user.name=audit -c user.email=audit@example.invalid commit -q -m audit snapshot (exit 0)
+
+$ E:\Git\cmd\git.EXE grep -i -E <secret-token-prefix-pattern> (exit 1)
+
+$ E:\Git\cmd\git.EXE grep -i -n <bearer-header-pattern> (exit 1)
+

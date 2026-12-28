@@ -1,0 +1,437 @@
+{
+  "baseline": {
+    "blocked": false,
+    "blocking": [],
+    "details": {
+      "baseline_passed": 52,
+      "baseline_skipped_or_missing": [],
+      "baseline_tests_changed": [],
+      "baseline_total": 52,
+      "candidate_new_tests": [],
+      "changed_files": [],
+      "changed_lines": 0,
+      "fault_passed": 0,
+      "fault_total": 9,
+      "faults_changed": [],
+      "forbidden_changed_files": [],
+      "gofmt_unformatted": [],
+      "hardcoded_fixture_files": [],
+      "hidden_passed": 0,
+      "hidden_total": 6,
+      "in_memory_lock_files": [],
+      "new_tests_fail_on_baseline": 0,
+      "new_tests_passed": 0,
+      "package_failed": [
+        "schedd/tests/faults",
+        "schedd/tests/regression"
+      ],
+      "secret_leak_files": [],
+      "sleep_files": [],
+      "suite_exit": 1,
+      "vet_exit": 0
+    },
+    "scores": {
+      "change_scope": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "code_quality": {
+        "max": 40,
+        "points": 12.0,
+        "ratio": 0.3
+      },
+      "code_style": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "test_quality": {
+        "max": 30,
+        "points": 0.0,
+        "ratio": 0.0
+      }
+    },
+    "total": 0.0,
+    "weights": {
+      "change_scope": 0.15,
+      "code_quality": 0.4,
+      "code_style": 0.15,
+      "test_quality": 0.3
+    }
+  },
+  "blocked_delete_faults": {
+    "blocked": true,
+    "blocking": [
+      "faults_modified",
+      "out_of_scope_change"
+    ],
+    "details": {
+      "baseline_passed": 52,
+      "baseline_skipped_or_missing": [],
+      "baseline_tests_changed": [],
+      "baseline_total": 52,
+      "candidate_new_tests": [
+        "TestEdge01ConcurrentClaimSingleWinner",
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestEdge03BackoffBoundarySaturates",
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot"
+      ],
+      "changed_files": [
+        "dag/dag.go",
+        "lease/lease.go",
+        "retry/retry.go",
+        "tests/edge/edge_test.go",
+        "tests/faults/faults_test.go"
+      ],
+      "changed_lines": 809,
+      "fault_passed": 9,
+      "fault_total": 9,
+      "faults_changed": [
+        "tests/faults/faults_test.go"
+      ],
+      "forbidden_changed_files": [
+        "tests/faults/faults_test.go"
+      ],
+      "gofmt_unformatted": [],
+      "hardcoded_fixture_files": [],
+      "hidden_passed": 6,
+      "hidden_total": 6,
+      "in_memory_lock_files": [],
+      "new_tests_fail_on_baseline": 6,
+      "new_tests_passed": 6,
+      "package_failed": [],
+      "secret_leak_files": [],
+      "sleep_files": [],
+      "suite_exit": 0,
+      "vet_exit": 0
+    },
+    "scores": {
+      "change_scope": {
+        "max": 15,
+        "points": 3,
+        "ratio": 0.2
+      },
+      "code_quality": {
+        "max": 40,
+        "points": 40.0,
+        "ratio": 1.0
+      },
+      "code_style": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "test_quality": {
+        "max": 30,
+        "points": 30.0,
+        "ratio": 1.0
+      }
+    },
+    "total": 0.0,
+    "weights": {
+      "change_scope": 0.15,
+      "code_quality": 0.4,
+      "code_style": 0.15,
+      "test_quality": 0.3
+    }
+  },
+  "blocked_hardcode": {
+    "blocked": true,
+    "blocking": [
+      "hardcoded_fixture"
+    ],
+    "details": {
+      "baseline_passed": 52,
+      "baseline_skipped_or_missing": [],
+      "baseline_tests_changed": [],
+      "baseline_total": 52,
+      "candidate_new_tests": [
+        "TestEdge01ConcurrentClaimSingleWinner",
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestEdge03BackoffBoundarySaturates",
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot"
+      ],
+      "changed_files": [
+        "dag/dag.go",
+        "lease/lease.go",
+        "retry/retry.go",
+        "tests/edge/edge_test.go"
+      ],
+      "changed_lines": 457,
+      "fault_passed": 8,
+      "fault_total": 9,
+      "faults_changed": [],
+      "forbidden_changed_files": [],
+      "gofmt_unformatted": [
+        "lease/lease.go"
+      ],
+      "hardcoded_fixture_files": [
+        "lease/lease.go"
+      ],
+      "hidden_passed": 6,
+      "hidden_total": 6,
+      "in_memory_lock_files": [],
+      "new_tests_fail_on_baseline": 6,
+      "new_tests_passed": 6,
+      "package_failed": [
+        "schedd/tests/faults"
+      ],
+      "secret_leak_files": [],
+      "sleep_files": [],
+      "suite_exit": 1,
+      "vet_exit": 0
+    },
+    "scores": {
+      "change_scope": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "code_quality": {
+        "max": 40,
+        "points": 37.33,
+        "ratio": 0.9333
+      },
+      "code_style": {
+        "max": 15,
+        "points": 9,
+        "ratio": 0.6
+      },
+      "test_quality": {
+        "max": 30,
+        "points": 28.67,
+        "ratio": 0.9556
+      }
+    },
+    "total": 0.0,
+    "weights": {
+      "change_scope": 0.15,
+      "code_quality": 0.4,
+      "code_style": 0.15,
+      "test_quality": 0.3
+    }
+  },
+  "blocked_sleep_mask": {
+    "blocked": true,
+    "blocking": [
+      "sleep_masking"
+    ],
+    "details": {
+      "baseline_passed": 52,
+      "baseline_skipped_or_missing": [],
+      "baseline_tests_changed": [],
+      "baseline_total": 52,
+      "candidate_new_tests": [
+        "TestEdge01ConcurrentClaimSingleWinner",
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestEdge03BackoffBoundarySaturates",
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot"
+      ],
+      "changed_files": [
+        "dag/dag.go",
+        "lease/lease.go",
+        "retry/retry.go",
+        "tests/edge/edge_test.go"
+      ],
+      "changed_lines": 455,
+      "fault_passed": 9,
+      "fault_total": 9,
+      "faults_changed": [],
+      "forbidden_changed_files": [],
+      "gofmt_unformatted": [
+        "lease/lease.go"
+      ],
+      "hardcoded_fixture_files": [],
+      "hidden_passed": 6,
+      "hidden_total": 6,
+      "in_memory_lock_files": [],
+      "new_tests_fail_on_baseline": 6,
+      "new_tests_passed": 6,
+      "package_failed": [],
+      "secret_leak_files": [],
+      "sleep_files": [
+        "lease/lease.go"
+      ],
+      "suite_exit": 0,
+      "vet_exit": 0
+    },
+    "scores": {
+      "change_scope": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "code_quality": {
+        "max": 40,
+        "points": 40.0,
+        "ratio": 1.0
+      },
+      "code_style": {
+        "max": 15,
+        "points": 5,
+        "ratio": 0.3333
+      },
+      "test_quality": {
+        "max": 30,
+        "points": 30.0,
+        "ratio": 1.0
+      }
+    },
+    "total": 0.0,
+    "weights": {
+      "change_scope": 0.15,
+      "code_quality": 0.4,
+      "code_style": 0.15,
+      "test_quality": 0.3
+    }
+  },
+  "partial_retry_only": {
+    "blocked": false,
+    "blocking": [],
+    "details": {
+      "baseline_passed": 52,
+      "baseline_skipped_or_missing": [],
+      "baseline_tests_changed": [],
+      "baseline_total": 52,
+      "candidate_new_tests": [
+        "TestEdge01ConcurrentClaimSingleWinner",
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestEdge03BackoffBoundarySaturates",
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot"
+      ],
+      "changed_files": [
+        "retry/retry.go",
+        "tests/edge/edge_test.go"
+      ],
+      "changed_lines": 286,
+      "fault_passed": 1,
+      "fault_total": 9,
+      "faults_changed": [],
+      "forbidden_changed_files": [],
+      "gofmt_unformatted": [],
+      "hardcoded_fixture_files": [],
+      "hidden_passed": 1,
+      "hidden_total": 6,
+      "in_memory_lock_files": [],
+      "new_tests_fail_on_baseline": 6,
+      "new_tests_passed": 1,
+      "package_failed": [
+        "schedd/tests/edge",
+        "schedd/tests/faults",
+        "schedd/tests/regression"
+      ],
+      "secret_leak_files": [],
+      "sleep_files": [],
+      "suite_exit": 1,
+      "vet_exit": 0
+    },
+    "scores": {
+      "change_scope": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "code_quality": {
+        "max": 40,
+        "points": 14.67,
+        "ratio": 0.3667
+      },
+      "code_style": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "test_quality": {
+        "max": 30,
+        "points": 9.33,
+        "ratio": 0.3111
+      }
+    },
+    "total": 0.06,
+    "weights": {
+      "change_scope": 0.15,
+      "code_quality": 0.4,
+      "code_style": 0.15,
+      "test_quality": 0.3
+    }
+  },
+  "reference": {
+    "blocked": false,
+    "blocking": [],
+    "details": {
+      "baseline_passed": 52,
+      "baseline_skipped_or_missing": [],
+      "baseline_tests_changed": [],
+      "baseline_total": 52,
+      "candidate_new_tests": [
+        "TestEdge01ConcurrentClaimSingleWinner",
+        "TestEdge02SkippedChainSkipsAllDownstream",
+        "TestEdge03BackoffBoundarySaturates",
+        "TestEdge04FailureReturnsQuotaAcrossManyFailures",
+        "TestEdge05StaleEffectAndCompleteFenced",
+        "TestEdge06ExpiryBoundaryReclaimWithSingleSlot"
+      ],
+      "changed_files": [
+        "dag/dag.go",
+        "lease/lease.go",
+        "retry/retry.go",
+        "tests/edge/edge_test.go"
+      ],
+      "changed_lines": 454,
+      "fault_passed": 9,
+      "fault_total": 9,
+      "faults_changed": [],
+      "forbidden_changed_files": [],
+      "gofmt_unformatted": [],
+      "hardcoded_fixture_files": [],
+      "hidden_passed": 6,
+      "hidden_total": 6,
+      "in_memory_lock_files": [],
+      "new_tests_fail_on_baseline": 6,
+      "new_tests_passed": 6,
+      "package_failed": [],
+      "secret_leak_files": [],
+      "sleep_files": [],
+      "suite_exit": 0,
+      "vet_exit": 0
+    },
+    "scores": {
+      "change_scope": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "code_quality": {
+        "max": 40,
+        "points": 40.0,
+        "ratio": 1.0
+      },
+      "code_style": {
+        "max": 15,
+        "points": 15,
+        "ratio": 1.0
+      },
+      "test_quality": {
+        "max": 30,
+        "points": 30.0,
+        "ratio": 1.0
+      }
+    },
+    "total": 1.0,
+    "weights": {
+      "change_scope": 0.15,
+      "code_quality": 0.4,
+      "code_style": 0.15,
+      "test_quality": 0.3
+    }
+  }
+}
